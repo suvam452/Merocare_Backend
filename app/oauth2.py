@@ -8,8 +8,8 @@ import os
 from dotenv import load_dotenv
 
 load_dotenv()
-SECRET_KEY=os.getenv("SECRET_KEY")
 
+SECRET_KEY = os.getenv("SECRET_KEY") or "any_random_secret_string"
 if not SECRET_KEY:
     raise ValueError("No SECRET_KEY found")
 

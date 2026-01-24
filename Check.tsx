@@ -50,7 +50,7 @@ interface CheckProps {
 // ---------------------- Backend Placeholder ----------------------
 async function sendMessageToBackend(userText: string, age?: number, gender?: string): Promise<any> {
   try {
-    const response = await fetch(`${'http://172.18.143.223:8000/diagnosis'}/check`, {
+    const response = await fetch(`${'http://10.0.2.2:8000/diagnosis'}/check`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

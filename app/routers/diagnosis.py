@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from sqlalchemy.orm import Session
+from .. import models, database, oauth2 
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from groq import Groq
@@ -11,9 +13,7 @@ from datetime import datetime
 
 load_dotenv()
 
-
-groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-
+groq_client = Groq(api_key=os.getenv("GROQ_API_KEY") or "dummy_key")
 
 router = APIRouter()
 
@@ -31,7 +31,12 @@ router = APIRouter()
     #full_response: str
 
 @router.post("/check")
-async def check_symptoms(data: SymptomInput):
+async def check_symptoms(
+    data: SymptomInput, 
+    db: Session = Depends(database.get_db), 
+    current_user: models.User = Depends(oauth2.get_current_user)
+):
+
     """
     User sends symptoms → AI responds → we return diseases, first aid, urgency, full response.
     """
@@ -92,6 +97,20 @@ Gender: {data.gender}
                 status_code=500,
                 detail=f"AI returned invalid JSON.\nError: {e}\nRaw Response:\n{raw_text}",
             )
+        # 1. Create the database record
+    new_entry = models.Diagnosis(
+        user_id=current_user.id,
+        user_diagnosis=parsed.get("predicted_disease", "Unknown"), 
+        visibility="public"
+    )
+    db.add(new_entry)
+    db.commit()
+    db.refresh(new_entry)
+
+    return Diagnosis(
+        id=new_entry.id, 
+        predicted_disease=new_entry.user_diagnosis,
+        )
 
     return Diagnosis(
         id=0, 

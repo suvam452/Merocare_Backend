@@ -16,7 +16,6 @@ const TEXT_COLOR = '#133D2E';
 const LIGHT_BG = '#FAFFFB';
 const BORDER_COLOR = '#E3EFEA';
 
-// fixed list of relations – keeping it simple and clear for the first version
 const RELATIONS = [
   'Father',
   'Mother',
@@ -33,16 +32,17 @@ interface AddFamilyProps {
 }
 
 const AddFamily = ({ onBack }: AddFamilyProps) => {
-  // small, focused local state – one screen, one responsibility
   const [contact, setContact] = useState('');
   const [relation, setRelation] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // EMAIL ONLY – keeping first release strict and safe
+  // --- LOGIC: WHO IS SENDING THE INVITE? ---
+  // In a full app, this comes from your Login state. 
+  // For your demo, we use '1' (Isha's ID).
+  const loggedInUserId = 1; 
+
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const isEmail = emailRegex.test(contact.trim());
-
-  // button only active when form is actually valid
   const canSubmit = isEmail && relation.length > 0;
 
   const handleSendInvite = async () => {
@@ -53,62 +53,55 @@ const AddFamily = ({ onBack }: AddFamilyProps) => {
 
     setLoading(true);
 
-    /**
-     * ============================================
-     * BACKEND INTEGRATION POINT (IMPORTANT)
-     * ============================================
-     * API: POST /family/invite
-     *
-     * Payload format (DO NOT CHANGE):
-     * {
-     *   contact: string,        // email only
-     *   relation: string,       // selected relation
-     *   invitedBy: userId,      // logged-in user id
-     * }
-     *
-     * Expected Response:
-     * {
-     *   success: boolean,
-     *   status: "pending"
-     * }
-     *
-     * After success:
-     * - Show "Invitation Sent"
-     * - Backend will handle accept/reject
-     * - Once accepted → show on Landing Page
-     *
-     * This screen is ready for plug-and-play with backend when my friend connects it.
-     */
-
-    // fake delay for now – will be replaced by real API call later
-    setTimeout(() => {
-      setLoading(false);
-      Alert.alert(
-        'Invitation Sent',
-        'Your family member will appear after they accept the request.',
+    try {
+      // Connects to your Python FastAPI backend
+      const response = await fetch(
+        `http://10.0.2.2:8000/users/family/invite?sender_id=${loggedInUserId}&receiver_email=${contact.trim()}&role_for_receiver=${relation}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        }
       );
-      onBack();
-    }, 1200);
+
+      const result = await response.json();
+
+      if (response.ok) {
+        Alert.alert(
+          'Invitation Sent!',
+          `We found ${contact.trim()}. They will see your request in their notifications.`,
+          [{ text: 'OK', onPress: () => onBack() }]
+        );
+      } else {
+        // Handle "User Not Found" or "Family Full" errors from Backend
+        Alert.alert('Invite Failed', result.detail || 'Something went wrong');
+      }
+    } catch (error) {
+      Alert.alert(
+        'Connection Error',
+        'Could not reach the server. Make sure your Python backend is running!'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {/* CUSTOM HEADER WITH BACK – keeping navigation consistent with rest of app */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={onBack}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Add Family Member</Text>
-        <View style={{ width: 32 }} />{/* spacer to balance header */}
+        <View style={{ width: 32 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.container}>
-        {/* SUBTITLE – short guidance so user knows exactly what to do */}
         <Text style={styles.subtitle}>
           Invite your family using their Gmail account
         </Text>
 
-        {/* CONTACT INPUT – single email field, no extra noise */}
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Family member email</Text>
           <TextInput
@@ -125,7 +118,6 @@ const AddFamily = ({ onBack }: AddFamilyProps) => {
           </Text>
         </View>
 
-        {/* RELATION SELECT – chip-based picker for quick, thumb-friendly input */}
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Relation</Text>
           <View style={styles.relationGrid}>
@@ -151,21 +143,19 @@ const AddFamily = ({ onBack }: AddFamilyProps) => {
           </View>
         </View>
 
-        {/* SUBMIT – main action for this screen */}
         <TouchableOpacity
           style={[styles.submitButton, !canSubmit && { opacity: 0.5 }]}
           disabled={!canSubmit || loading}
           onPress={handleSendInvite}
         >
           <Text style={styles.submitText}>
-            {loading ? 'Sending...' : 'Send Invitation'}
+            {loading ? 'Processing...' : 'Send Invitation'}
           </Text>
         </TouchableOpacity>
 
-        {/* INFO – small reassurance about privacy and flow */}
         <View style={styles.infoBox}>
           <Text style={styles.infoText}>
-            🔒 Family members must accept the email invitation before appearing
+            🔒 Family members must accept the in-app notification before appearing
             on your dashboard.
           </Text>
         </View>
@@ -176,13 +166,8 @@ const AddFamily = ({ onBack }: AddFamilyProps) => {
 
 export default AddFamily;
 
-/* ================= STYLES – soft, calm palette to match healthcare vibe ================= */
-
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: LIGHT_BG,
-  },
+  safeArea: { flex: 1, backgroundColor: LIGHT_BG },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -191,9 +176,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: BORDER_COLOR,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
     elevation: 4,
   },
   backButton: {
@@ -203,13 +185,8 @@ const styles = StyleSheet.create({
     backgroundColor: LIGHT_BG,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
   },
-  backIcon: {
-    fontSize: 18,
-    color: TEXT_COLOR,
-    fontWeight: '800',
-  },
+  backIcon: { fontSize: 18, color: TEXT_COLOR, fontWeight: '800' },
   headerTitle: {
     flex: 1,
     fontSize: 18,
@@ -217,24 +194,10 @@ const styles = StyleSheet.create({
     color: TEXT_COLOR,
     textAlign: 'center',
   },
-  container: {
-    padding: 20,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: ACCENT_COLOR,
-    marginBottom: 20,
-    fontWeight: '600',
-  },
-  inputGroup: {
-    marginBottom: 22,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: TEXT_COLOR,
-    marginBottom: 6,
-  },
+  container: { padding: 20 },
+  subtitle: { fontSize: 14, color: ACCENT_COLOR, marginBottom: 20, fontWeight: '600' },
+  inputGroup: { marginBottom: 22 },
+  label: { fontSize: 14, fontWeight: '800', color: TEXT_COLOR, marginBottom: 6 },
   input: {
     height: 52,
     borderWidth: 1,
@@ -244,17 +207,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     fontSize: 15,
   },
-  helper: {
-    fontSize: 11,
-    color: '#7FAFA1',
-    marginTop: 6,
-    fontWeight: '600',
-  },
-  relationGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  helper: { fontSize: 11, color: '#7FAFA1', marginTop: 6, fontWeight: '600' },
+  relationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   relationChip: {
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -263,44 +217,18 @@ const styles = StyleSheet.create({
     borderColor: BORDER_COLOR,
     backgroundColor: '#fff',
   },
-  relationChipActive: {
-    backgroundColor: THEME_COLOR,
-    borderColor: THEME_COLOR,
-  },
-  relationText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: TEXT_COLOR,
-  },
-  relationTextActive: {
-    color: '#fff',
-  },
+  relationChipActive: { backgroundColor: THEME_COLOR, borderColor: THEME_COLOR },
+  relationText: { fontSize: 13, fontWeight: '700', color: TEXT_COLOR },
+  relationTextActive: { color: '#fff' },
   submitButton: {
     backgroundColor: THEME_COLOR,
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: 'center',
     marginTop: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
     elevation: 8,
   },
-  submitText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  infoBox: {
-    marginTop: 20,
-    backgroundColor: '#EAF8F0',
-    padding: 14,
-    borderRadius: 12,
-  },
-  infoText: {
-    fontSize: 12,
-    color: TEXT_COLOR,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
+  submitText: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  infoBox: { marginTop: 20, backgroundColor: '#EAF8F0', padding: 14, borderRadius: 12 },
+  infoText: { fontSize: 12, color: TEXT_COLOR, fontWeight: '700', lineHeight: 18 },
 });
