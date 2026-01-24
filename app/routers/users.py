@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -88,3 +89,21 @@ def get_member_history(target_user_id: int, requester_id: int, db: Session = Dep
     if target.family_id != requester.family_id: raise HTTPException(status_code=403, detail="Unauthorized")
     diagnoses = db.query(models.Diagnosis).filter(models.Diagnosis.user_id == target_user_id).all()
     return {"full_name": target.full_name, "history": diagnoses}
+=======
+from fastapi import APIRouter,Depends
+from sqlalchemy.orm import Session
+from typing import List
+from .. import database,models,schemas
+
+router=APIRouter()
+
+@router.get("/",response_model=List[schemas.UserResponse])
+def read_all_users(skip:int=0,limit:int=100,db:Session=Depends(database.get_db)):
+    users=db.query(models.User).offset(skip).limit(limit).all()
+    return users
+
+@router.get("/{user_id}",response_model=List[schemas.UserResponse])
+def read_user(user_id:int,db:Session=Depends(database.get_db)):
+    user=db.query(models.User).filter(models.User.id==user_id).first()
+    return user
+>>>>>>> 8946133d07972677649c3520545f1574f01be0cd
