@@ -1,20 +1,22 @@
 from fastapi import FastAPI
-from .database import engine, Base
 from fastapi.middleware.cors import CORSMiddleware
-from .routers import authentication,users,diagnosis
 from . import models
+from .database import engine
+from .routers import authentication, users, diagnosis
 
-Base.metadata.create_all(bind=engine)
+# 1. Create database tables on startup
 models.Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="MeroCare",
-              version="1.0.0")
+app = FastAPI(title="MeroCare", version="1.0.0")
 
-#CORS Configuration
-origins=["http://localhost",
-          "http://localhost:8000",
-          "http://10.0.2.2:8000",
-          "*"]
+# 2. CORS Configuration
+# We allow everything (*) so your React Native emulator can connect easily
+origins = [
+    "http://localhost",
+    "http://localhost:8000",
+    "http://10.0.2.2:8000",
+    "*",
+]
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,12 +26,17 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
-app.include_router(authentication.router,tags=["Authentication"])
-app.include_router(users.router,prefix="/users",tags=["Users"])
-app.include_router(diagnosis.router,prefix="/diagnosis",tags=["Diagnosis"])
+# 3. Include Routers
+# Authentication handles login/token logic
+app.include_router(authentication.router, tags=["Authentication"])
 
+# Diagnosis handles the symptom check logic
+app.include_router(diagnosis.router, prefix="/diagnosis", tags=["Diagnosis"])
 
+# Users handles family members, history, and profile logic
+# (Prefix /users is applied here)
+app.include_router(users.router, prefix="/users")
 
-@app.get("/")
+@app.get("/", tags=["Root"])
 def read_root():
-    return {"Connected Successfully"}
+    return {"message": "MeroCare Backend Connected Successfully"}
